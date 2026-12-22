@@ -6,5 +6,5 @@ addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const save=r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k))}return r};
   if(/fonts\.(googleapis|gstatic)\.com/.test(e.request.url))e.respondWith(caches.match(e.request).then(h=>h||fetch(e.request).then(save)));
-  else if(new URL(e.request.url).origin===location.origin)e.respondWith(fetch(e.request).then(save).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(h=>h||caches.match('./'))));
+  else if(new URL(e.request.url).origin===location.origin)e.respondWith(fetch(e.request,{cache:'no-cache'}).then(save).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(h=>h||caches.match('./'))));
 });

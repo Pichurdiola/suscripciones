@@ -64,6 +64,7 @@ h1{font-size:20px;font-weight:650}
 .day.today:not(.has){box-shadow:inset 0 0 0 2px var(--red)}
 .day.sel{background:var(--fill)}
 .tile{display:grid;place-items:center;color:#fff;font-weight:750;border-radius:11px;width:38px;height:38px;font-size:18px;flex:none}
+.pic{display:block;object-fit:cover;outline:1px solid #1b14121f;outline-offset:-1px;pointer-events:none;-webkit-user-select:none}
 .day .tile{margin:auto;rotate:-5deg;box-shadow:0 3px 6px #0003;transition:rotate .2s}.day:hover .tile{rotate:4deg}
 .day.past .tile{opacity:.5}
 .day em{position:absolute;right:calc(50% - 27px);bottom:1px;background:var(--paper);color:var(--ink);font:650 13px/18px Archivo,sans-serif;min-width:20px;padding:0 3px;border-radius:7px;box-shadow:0 1px 3px #0004}
@@ -100,6 +101,13 @@ fieldset input{appearance:none;width:44px;height:44px;margin:0;border-radius:12p
 fieldset input:checked{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 .acts{display:flex;gap:8px;margin-top:6px}.acts button{border-radius:99px;padding:0 16px;font-weight:650}
 #save{background:#c9341f;color:#fff;margin-left:auto}#del{color:var(--red)}
+#icon{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}#icon .tile{width:52px;height:52px;border-radius:14px;font-size:24px}
+#icon button{padding:0;color:var(--red);font-weight:650;font-size:15px}
+#find{display:grid;gap:10px;background:var(--fill);border-radius:12px;padding:12px}#find .q{display:flex;gap:8px}form #q{background:var(--paper);flex:1}
+#find .q button{background:var(--ink);color:var(--paper);border-radius:10px;padding:0 16px;font-weight:650}
+#res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}#res:empty{display:none}
+#res button{padding:0;font-size:13px;line-height:1.2;display:grid;gap:5px;justify-items:center;align-content:start}#res img{width:54px;height:54px;border-radius:13px}
+#res span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#fmsg{font-size:14px;color:var(--soft)}
 #err{color:var(--red);font-size:15px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 0;background:#1b1412;color:#fff;border-radius:99px;padding:2px 8px 2px 20px;display:flex;align-items:center;gap:8px;z-index:9;max-width:calc(100% - 24px);box-shadow:0 0 0 1px #fff3}
 #toast button{font-weight:700;padding:0 12px;text-decoration:underline}
@@ -109,6 +117,8 @@ fieldset input:checked{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 <div class="two"><label>Precio (€)<input id="f-price" inputmode="decimal" placeholder="9,99" autocomplete="off"></label>
 <label>Se cobra<select id="f-every"><option value="w">Cada semana</option><option value="1">Cada mes</option><option value="3">Cada 3 meses</option><option value="6">Cada 6 meses</option><option value="12">Cada año</option></select></label></div>
 <label>Fecha de un cobro (cuenta desde ese día)<input id="f-date" type="date"></label>
+<div id="icon"><span id="prev"></span><button type="button" id="search">Buscar icono</button><button type="button" id="own">Usar una imagen</button><button type="button" id="noicon">Quitar</button><input type="file" id="img" accept="image/*" hidden></div>
+<div id="find" hidden><div class="q"><input id="q" aria-label="Nombre de la app" placeholder="Nombre de la app" autocomplete="off" enterkeyhint="search"><button type="button" id="go">Buscar</button></div><p id="fmsg" role="status"></p><div id="res"></div></div>
 <fieldset id="colors"><legend>Color</legend></fieldset><p id="err" role="alert"></p>
 <div class="acts"><button type="button" id="del">Borrar</button><button type="button" id="cancel">Cancelar</button><button id="save">Guardar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tt"></span><button type="button" id="undo">Deshacer</button></div>
@@ -137,7 +147,9 @@ function days(s,y,m){
 }
 const list=()=>mode==='sample'?sample:subs;
 const charges=(y,m)=>list().flatMap(s=>days(s,y,m).map(d=>({s,d,date:iso(y,m,d)}))).sort((a,b)=>a.d-b.d||a.s.name.localeCompare(b.s.name));
-const tile=s=>`<span class="tile" style="background:${COL.includes(s.color)?s.color:COL[5]}">${esc([...s.name][0]||'?').toUpperCase()}</span>`;
+const isPic=u=>typeof u==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+const pics=new Map(),keep=u=>{if(isPic(u)&&!pics.has(u)){const i=new Image();i.src=u;pics.set(u,i)}};
+const tile=s=>isPic(s.icon)?`<img class="tile pic" src="${s.icon}" alt="" draggable="false">`:`<span class="tile" style="background:${COL.includes(s.color)?s.color:COL[5]}">${esc([...s.name][0]||'?').toUpperCase()}</span>`;
 
 function pageHTML(y,m){
   const ch=charges(y,m),off=(new Date(y,m,1).getDay()+6)%7,n=last(y,m),pn=last(y,m-1),T=today();let h='';
@@ -214,6 +226,7 @@ function picture(html,dpr){
     const box=k=>{x.beginPath();const r=parseFloat(s.borderTopLeftRadius)||0;x.roundRect?x.roundRect(-w/2+k,-h/2+k,w-2*k,h-2*k,Math.max(0,r-k)):x.rect(-w/2+k,-h/2+k,w-2*k,h-2*k)};
     if(e!==pg&&!/^rgba\(.*, 0\)$|transparent/.test(s.backgroundColor)){x.save();if(e.matches('.tile,em')){x.shadowColor='#0004';x.shadowBlur=5*dpr;x.shadowOffsetY=2*dpr}x.fillStyle=s.backgroundColor;box(0);x.fill();x.restore()}
     if(e.matches('.today:not(.has)')){x.strokeStyle='#c9341f';x.lineWidth=2;box(1);x.stroke()}
+    if(e.matches('.pic')){const im=pics.get(e.getAttribute('src'));if(im?.complete&&im.naturalWidth){x.save();box(0);x.clip();x.drawImage(im,-w/2,-h/2,w,h);x.restore()}}
     for(const t of e.childNodes)if(t.nodeType===3&&t.data.trim()){
       const g=document.createRange();g.selectNodeContents(t);const q=g.getBoundingClientRect();x.font=`${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;x.fillStyle=s.color;
       const m=x.measureText(t.data),up=m.fontBoundingBoxAscent??q.height*.78,dn=m.fontBoundingBoxDescent??q.height*.22;
@@ -253,7 +266,7 @@ function turn(html,fwd,done){
 function draw0(){$('stage').innerHTML=`<div class="page">${pageHTML(Y,M)}</div>`}
 
 function note(t,btn){$('note').hidden=!t;$('notetext').textContent=t||'';$('note').querySelector('button')?.remove();if(btn){const b=document.createElement('button');b.type='button';b.textContent=btn;b.onclick=()=>open();$('note').append(b)}}
-function apply(rows){subs=rows;mode=rows.length?'own':'sample';mode==='sample'?note('Estos cobros son de ejemplo. Al añadir el primero tuyo desaparecen.','Añadir el mío'):note('');finish?.();draw()}
+function apply(rows){subs=rows;rows.forEach(s=>keep(s.icon));mode=rows.length?'own':'sample';mode==='sample'?note('Estos cobros son de ejemplo. Al añadir el primero tuyo desaparecen.','Añadir el mío'):note('');finish?.();draw()}
 const ok=s=>s&&typeof s.name==='string'&&Number.isFinite(s.price)&&/^\d{4}-\d\d-\d\d$/.test(s.start)&&['w','1','3','6','12'].includes(s.every);
 
 function toast(t,u){$('tt').textContent=t;undone=u||null;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(tid);tid=setTimeout(()=>$('toast').hidden=true,6000)}
@@ -261,11 +274,42 @@ function open(s,date){
   if(!store)return toast('Espera un momento, aún estoy cargando tus datos.');
   edit=s?.id||null;$('ft').textContent=edit?'Editar suscripción':'Nueva suscripción';$('del').hidden=!edit;$('err').textContent='';
   $('f-name').value=s?.name||'';$('f-price').value=s?String(s.price).replace('.',','):'';$('f-every').value=s?.every||'1';$('f-date').value=s?.start||date||today();
-  pick(s?.color||COL[subs.length%COL.length]);$('dlg').showModal();
+  pick(s?.color||COL[subs.length%COL.length]);setIcon(s?.icon||'');$('find').hidden=true;$('dlg').showModal();
 }
 const pick=c=>document.querySelectorAll('[name=color]').forEach(r=>r.checked=r.value===c);
 const color=()=>document.querySelector('[name=color]:checked')?.value||COL[0];
 
+// Icono: se busca en el catálogo de la App Store o se elige una imagen; se guarda reducido dentro de la suscripción
+let icon='',turnNo=0;
+const preview=()=>{$('prev').innerHTML=tile({name:$('f-name').value.trim()||'?',color:color(),icon})};
+function setIcon(u){icon=isPic(u)?u:'';keep(icon);$('noicon').hidden=!icon;$('colors').hidden=!!icon;preview()}
+async function shrink(blob){
+  const url=URL.createObjectURL(blob),i=new Image();
+  try{i.src=url;await i.decode();const n=144,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),k=Math.min(i.naturalWidth,i.naturalHeight);
+    x.fillStyle='#fff';x.fillRect(0,0,n,n);x.imageSmoothingQuality='high';x.drawImage(i,(i.naturalWidth-k)/2,(i.naturalHeight-k)/2,k,k,0,0,n,n);return c.toDataURL('image/jpeg',.88)}
+  finally{URL.revokeObjectURL(url)}
+}
+const jsonp=u=>new Promise((ok,no)=>{const f='cb'+Date.now(),e=document.createElement('script'),end=()=>{clearTimeout(t);e.remove();delete window[f]},t=setTimeout(()=>{end();no()},9000);window[f]=d=>{end();ok(d)};e.onerror=()=>{end();no()};e.src=u+'&callback='+f;document.head.append(e)});
+async function find(){
+  const q=$('q').value.trim(),me=++turnNo;$('res').innerHTML='';if(!q){$('fmsg').textContent='Escribe el nombre de la app.';return}
+  $('fmsg').textContent='Buscando…';
+  const u='https://itunes.apple.com/search?media=software&entity=software&country=es&limit=12&term='+encodeURIComponent(q);let d;
+  try{try{const a=await fetch(u);if(!a.ok)throw 0;d=await a.json()}catch(e){d=await jsonp(u)}}catch(e){if(me===turnNo)$('fmsg').textContent='No he podido buscar. Comprueba la conexión o usa una imagen tuya.';return}
+  if(me!==turnNo)return;
+  const got=(d.results||[]).filter(a=>/^https:\/\/[a-z0-9-]+\.mzstatic\.com\//.test(a.artworkUrl100||''));
+  $('fmsg').textContent=got.length?'Toca el icono correcto.':'No he encontrado esa app. Prueba con otro nombre o usa una imagen tuya.';
+  for(const a of got){
+    const b=document.createElement('button'),i=document.createElement('img'),n=document.createElement('span');b.type='button';i.src=a.artworkUrl100;i.alt='';n.textContent=a.trackName;b.append(i,n);$('res').append(b);
+    b.onclick=async()=>{const mine=++turnNo;$('fmsg').textContent='Guardando el icono…';
+      try{const g=await fetch(a.artworkUrl512||a.artworkUrl100);if(!g.ok)throw 0;const s=await shrink(await g.blob());if(mine!==turnNo)return;setIcon(s);if(!$('f-name').value.trim()){$('f-name').value=a.trackName.split(/[:\-–|]/)[0].trim().slice(0,40)}$('find').hidden=true}
+      catch(e){if(mine===turnNo)$('fmsg').textContent='No he podido descargar ese icono. Prueba otro o usa una imagen tuya.'}};
+  }
+}
+$('search').onclick=()=>{$('find').hidden=false;$('q').value=$('f-name').value.trim();$('res').innerHTML='';$('fmsg').textContent='';if($('q').value)find();else $('q').focus()};
+$('go').onclick=find;$('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('q').blur();find()}};
+$('own').onclick=()=>$('img').click();$('noicon').onclick=()=>setIcon('');
+$('img').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const me=++turnNo;try{const s=await shrink(f);if(me!==turnNo)return;setIcon(s);$('find').hidden=true}catch(x){$('err').textContent='No he podido leer esa imagen. Prueba con otra.'}};
+$('f-name').addEventListener('input',()=>{if(!icon)preview()});$('colors').addEventListener('change',preview);$('dlg').addEventListener('close',()=>turnNo++);
 $('rings').innerHTML='<i></i>'.repeat(11);
 COL.forEach((c,i)=>$('colors').insertAdjacentHTML('beforeend',`<input type="radio" name="color" id="c${i}" value="${c}" style="--c:${c}" aria-label="${['Rojo','Azul','Verde','Morado','Naranja','Negro'][i]}">`));
 $('add').onclick=()=>open();$('cancel').onclick=()=>$('dlg').close();
@@ -280,7 +324,7 @@ $('form').onsubmit=async e=>{
   e.preventDefault();const name=$('f-name').value.trim(),raw=$('f-price').value.trim().replace(/[€\s]/g,''),price=/^\d+([.,]\d{1,2})?$/.test(raw)?Number(raw.replace(',','.')):NaN,start=$('f-date').value;
   const er=!name?'Escribe un nombre.':!(price>0)?'Escribe un precio, por ejemplo 9,99.':!start?'Elige una fecha.':'';$('err').textContent=er;if(er)return;
   const id=edit||'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  $('save').disabled=true;try{await store.set(id,{name,price,start,every:$('f-every').value,color:color()});$('dlg').close();toast(edit?'Cambios guardados.':'Suscripción añadida.')}catch(x){$('err').textContent='No se ha podido guardar. Inténtalo otra vez.'}$('save').disabled=false;
+  $('save').disabled=true;try{await store.set(id,{name,price,start,every:$('f-every').value,color:color(),...(icon&&{icon})});$('dlg').close();toast(edit?'Cambios guardados.':'Suscripción añadida.')}catch(x){$('err').textContent='No se ha podido guardar. Inténtalo otra vez.'}$('save').disabled=false;
 };
 $('del').onclick=async()=>{const s=subs.find(x=>x.id===edit);if(!s)return;try{await store.del(s.id);$('dlg').close();toast(`${s.name} borrada.`,s)}catch(x){$('err').textContent='No se ha podido borrar. Inténtalo otra vez.'}};
 $('undo').onclick=async()=>{const s=undone;$('toast').hidden=true;if(s){const {id,...v}=s;try{await store.set(id,v)}catch(x){toast('No se ha podido recuperar.')}}};
