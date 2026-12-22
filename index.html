@@ -83,10 +83,11 @@ select{background:var(--fill);border:0;border-radius:99px;min-height:44px;paddin
 .row>b{font-variant-numeric:tabular-nums;white-space:nowrap}.row.past{opacity:.6}
 .empty{padding:20px 0;color:var(--soft)}
 #year{border-top:1px solid var(--line);padding:12px 0;color:var(--soft);font-size:15px}
+#more{width:100%;margin:6px 0 14px;background:var(--fill);color:var(--red);font-weight:650;border-radius:12px}
 #all{color:var(--red);font-weight:650;padding:0}
 </style>
 <section class="list"><div class="lh"><h2 id="lt">Próximos cobros</h2><select id="sort" aria-label="Ordenar"><option value="date">Por fecha</option><option value="price">Por precio</option><option value="name">Por nombre</option></select></div>
-<button id="all" type="button" hidden>Ver todo el mes</button><div id="rows"></div><p id="year"></p><div class="bk"><button type="button" id="exp">Guardar copia</button><button type="button" id="imp">Recuperar copia</button><input type="file" id="file" accept=".json,application/json" hidden></div></section>
+<button id="all" type="button" hidden>Ver todo el mes</button><div id="rows"></div><button id="more" type="button" hidden>Añadir otra este día</button><p id="year"></p><div class="bk"><button type="button" id="exp">Guardar copia</button><button type="button" id="imp">Recuperar copia</button><input type="file" id="file" accept=".json,application/json" hidden></div></section>
 </main>
 
 <style>
@@ -175,7 +176,7 @@ function side(){
   $('caption').textContent=cur?'Te queda por pagar este mes':(past?'Cobrado en ':'A pagar en ')+mname(Y,M);
   const show=ch.filter(c=>!sel||c.date===sel);
   show.sort((a,b)=>(cur&&!sel?(a.date<T)-(b.date<T):0)||(sort==='price'?b.s.price-a.s.price:sort==='name'?a.s.name.localeCompare(b.s.name):a.d-b.d));
-  $('lt').textContent=sel?`Día ${+sel.slice(8)}`:past?'Cobros del mes':'Próximos cobros';$('all').hidden=!sel;
+  $('lt').textContent=sel?`Día ${+sel.slice(8)}`:past?'Cobros del mes':'Próximos cobros';$('all').hidden=$('more').hidden=!sel;
   $('rows').innerHTML=show.map(c=>`<button type="button" class="row${c.date<T?' past':''}" data-id="${esc(c.s.id)}">${tile(c.s)}<div><strong>${esc(c.s.name)}</strong><small>${c.date===T?'Hoy':cap(new Date(Y,M,c.d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))}${c.date<T?' · cobrado':''}</small></div><b>${eur(c.s.price)}</b></button>`).join('')||`<p class="empty">${mode==='loading'?'Cargando…':'No hay cobros este mes.'}</p>`;
   const yr=list().reduce((a,s)=>a+s.price*(s.every==='w'?52:12/s.every),0);
   $('year').textContent=`Al año pagas unos ${eur(yr)}, de media ${eur(yr/12)} al mes.`;
@@ -312,10 +313,10 @@ $('img').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 $('f-name').addEventListener('input',()=>{if(!icon)preview()});$('colors').addEventListener('change',preview);$('dlg').addEventListener('close',()=>turnNo++);
 $('rings').innerHTML='<i></i>'.repeat(11);
 COL.forEach((c,i)=>$('colors').insertAdjacentHTML('beforeend',`<input type="radio" name="color" id="c${i}" value="${c}" style="--c:${c}" aria-label="${['Rojo','Azul','Verde','Morado','Naranja','Negro'][i]}">`));
-$('add').onclick=()=>open();$('cancel').onclick=()=>$('dlg').close();
+$('add').onclick=()=>open(null,sel);$('more').onclick=()=>open(null,sel);$('cancel').onclick=()=>$('dlg').close();
 $('all').onclick=()=>{sel=null;draw()};$('sort').onchange=e=>{sort=e.target.value;side()};
 $('stage').onclick=e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-k]');if(g)return go(+g.dataset.go);if(!d||busy)return;
-  if(d.classList.contains('has')){sel=sel===d.dataset.k?null:d.dataset.k;draw();document.querySelector(`[data-k="${d.dataset.k}"]`)?.focus({preventScroll:true})}else open(null,d.dataset.k)};
+  if(d.classList.contains('has')){sel=sel===d.dataset.k?null:d.dataset.k;draw();document.querySelector(`[data-k="${d.dataset.k}"]`)?.focus({preventScroll:true});if(sel)document.querySelector('.list').scrollIntoView({block:'nearest',behavior:'smooth'})}else open(null,d.dataset.k)};
 $('rows').onclick=e=>{const r=e.target.closest('[data-id]');if(!r)return;if(mode==='sample')return toast('Es un ejemplo. Pulsa Añadir para crear la tuya.');open(subs.find(s=>s.id===r.dataset.id))};
 let x0=null,y0;$('stage').addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY});
 addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))go(dx<0?1:-1)});
