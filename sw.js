@@ -8,3 +8,8 @@ addEventListener('fetch',e=>{
   if(/fonts\.(googleapis|gstatic)\.com/.test(e.request.url))e.respondWith(caches.match(e.request).then(h=>h||fetch(e.request).then(save)));
   else if(new URL(e.request.url).origin===location.origin)e.respondWith(fetch(e.request,{cache:'no-cache'}).then(save).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(h=>h||caches.match('./'))));
 });
+// Avisos de cobro
+addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}
+  e.waitUntil(registration.showNotification(d.title||'Próximo cobro',{body:d.body||'Abre la app para verlo.',tag:d.tag,icon:'icon-192.png'}))});
+addEventListener('notificationclick',e=>{e.notification.close();
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(w=>w[0]?w[0].focus():clients.openWindow('./')))});

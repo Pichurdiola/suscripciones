@@ -83,11 +83,12 @@ select{background:var(--fill);border:0;border-radius:99px;min-height:44px;paddin
 .row>b{font-variant-numeric:tabular-nums;white-space:nowrap}.row.past{opacity:.6}
 .empty{padding:20px 0;color:var(--soft)}
 #year{border-top:1px solid var(--line);padding:12px 0;color:var(--soft);font-size:15px}
+#nbtn{width:100%;margin:0 0 8px;background:var(--fill);font-weight:650;border-radius:12px;padding:8px 14px}
 #more{width:100%;margin:6px 0 14px;background:var(--fill);color:var(--red);font-weight:650;border-radius:12px}
 #all{color:var(--red);font-weight:650;padding:0}
 </style>
 <section class="list"><div class="lh"><h2 id="lt">Próximos cobros</h2><select id="sort" aria-label="Ordenar"><option value="date">Por fecha</option><option value="price">Por precio</option><option value="name">Por nombre</option></select></div>
-<button id="all" type="button" hidden>Ver todo el mes</button><div id="rows"></div><button id="more" type="button" hidden>Añadir otra este día</button><p id="year"></p><div class="bk"><button type="button" id="exp">Guardar copia</button><button type="button" id="imp">Recuperar copia</button><input type="file" id="file" accept=".json,application/json" hidden></div></section>
+<button id="all" type="button" hidden>Ver todo el mes</button><div id="rows"></div><button id="more" type="button" hidden>Añadir otra este día</button><p id="year"></p><button id="nbtn" type="button">Activar avisos de cobro</button><div class="bk"><button type="button" id="exp">Guardar copia</button><button type="button" id="imp">Recuperar copia</button><input type="file" id="file" accept=".json,application/json" hidden></div></section>
 </main>
 
 <style>
@@ -110,6 +111,9 @@ fieldset input:checked{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 #res button{padding:0;font-size:13px;line-height:1.2;display:grid;gap:5px;justify-items:center;align-content:start}#res img{width:54px;height:54px;border-radius:13px}
 #res span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#fmsg{font-size:14px;color:var(--soft)}
 #err{color:var(--red);font-size:15px}
+form .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}form .chk input,#n-off input{appearance:auto;accent-color:#c9341f;width:22px;height:22px;min-height:0;margin:0;flex:none;box-shadow:none;background:none;padding:0}
+#n-off{gap:0 18px}#n-off label{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:450;font-size:16px}
+#nform p{font-size:15px;color:var(--soft)}#nform #n-msg{color:var(--ink);font-weight:600}#n-save{background:#c9341f;color:#fff;margin-left:auto}#n-more{display:flex;flex-wrap:wrap;gap:0 18px}#n-more button{padding:0;color:var(--red);font-weight:650}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 0;background:#1b1412;color:#fff;border-radius:99px;padding:2px 8px 2px 20px;display:flex;align-items:center;gap:8px;z-index:9;max-width:calc(100% - 24px);box-shadow:0 0 0 1px #fff3}
 #toast button{font-weight:700;padding:0 12px;text-decoration:underline}
 </style>
@@ -120,8 +124,14 @@ fieldset input:checked{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 <label>Fecha de un cobro (cuenta desde ese día)<input id="f-date" type="date"></label>
 <div id="icon"><span id="prev"></span><button type="button" id="search">Buscar icono</button><button type="button" id="own">Usar una imagen</button><button type="button" id="noicon">Quitar</button><input type="file" id="img" accept="image/*" hidden></div>
 <div id="find" hidden><div class="q"><input id="q" aria-label="Nombre de la app" placeholder="Nombre de la app" autocomplete="off" enterkeyhint="search"><button type="button" id="go">Buscar</button></div><p id="fmsg" role="status"></p><div id="res"></div></div>
-<fieldset id="colors"><legend>Color</legend></fieldset><p id="err" role="alert"></p>
+<fieldset id="colors"><legend>Color</legend></fieldset><label class="chk"><input type="checkbox" id="f-ring" checked>Avisarme antes de este cobro</label><p id="err" role="alert"></p>
 <div class="acts"><button type="button" id="del">Borrar</button><button type="button" id="cancel">Cancelar</button><button id="save">Guardar</button></div></form></dialog>
+<dialog id="ndlg" aria-labelledby="nt"><form id="nform" novalidate><h2 id="nt">Avisos de cobro</h2>
+<fieldset id="n-off"><legend>Cuándo avisarte</legend></fieldset>
+<label>A qué hora<select id="n-hour"></select></label>
+<p>El nombre, el precio y las fechas de las suscripciones con aviso se guardan en tu servidor de avisos. Lo demás sigue solo en este móvil.</p>
+<p id="n-msg" role="status"></p><div id="n-more"><button type="button" id="n-test">Probar aviso</button><button type="button" id="n-stop">Desactivar avisos</button></div>
+<div class="acts"><button type="button" id="n-close">Cerrar</button><button id="n-save">Activar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tt"></span><button type="button" id="undo">Deshacer</button></div>
 
 <script>{
@@ -267,7 +277,7 @@ function turn(html,fwd,done){
 function draw0(){$('stage').innerHTML=`<div class="page">${pageHTML(Y,M)}</div>`}
 
 function note(t,btn){$('note').hidden=!t;$('notetext').textContent=t||'';$('note').querySelector('button')?.remove();if(btn){const b=document.createElement('button');b.type='button';b.textContent=btn;b.onclick=()=>open();$('note').append(b)}}
-function apply(rows){subs=rows;rows.forEach(s=>keep(s.icon));mode=rows.length?'own':'sample';mode==='sample'?note('Estos cobros son de ejemplo. Al añadir el primero tuyo desaparecen.','Añadir el mío'):note('');finish?.();draw()}
+function apply(rows){subs=rows;rows.forEach(s=>keep(s.icon));mode=rows.length?'own':'sample';mode==='sample'?note('Estos cobros son de ejemplo. Al añadir el primero tuyo desaparecen.','Añadir el mío'):note('');finish?.();draw();if(store)sync()}
 const ok=s=>s&&typeof s.name==='string'&&Number.isFinite(s.price)&&/^\d{4}-\d\d-\d\d$/.test(s.start)&&['w','1','3','6','12'].includes(s.every);
 
 function toast(t,u){$('tt').textContent=t;undone=u||null;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(tid);tid=setTimeout(()=>$('toast').hidden=true,6000)}
@@ -275,7 +285,7 @@ function open(s,date){
   if(!store)return toast('Espera un momento, aún estoy cargando tus datos.');
   edit=s?.id||null;$('ft').textContent=edit?'Editar suscripción':'Nueva suscripción';$('del').hidden=!edit;$('err').textContent='';
   $('f-name').value=s?.name||'';$('f-price').value=s?String(s.price).replace('.',','):'';$('f-every').value=s?.every||'1';$('f-date').value=s?.start||date||today();
-  pick(s?.color||COL[subs.length%COL.length]);setIcon(s?.icon||'');$('find').hidden=true;$('dlg').showModal();
+  pick(s?.color||COL[subs.length%COL.length]);setIcon(s?.icon||'');$('find').hidden=true;$('f-ring').checked=!s?.mute;$('dlg').showModal();
 }
 const pick=c=>document.querySelectorAll('[name=color]').forEach(r=>r.checked=r.value===c);
 const color=()=>document.querySelector('[name=color]:checked')?.value||COL[0];
@@ -327,7 +337,7 @@ $('form').onsubmit=async e=>{
   e.preventDefault();const name=$('f-name').value.trim(),raw=$('f-price').value.trim().replace(/[€\s]/g,''),price=/^\d+([.,]\d{1,2})?$/.test(raw)?Number(raw.replace(',','.')):NaN,start=$('f-date').value;
   const er=!name?'Escribe un nombre.':!(price>0)?'Escribe un precio, por ejemplo 9,99.':!start?'Elige una fecha.':'';$('err').textContent=er;if(er)return;
   const id=edit||'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  $('save').disabled=true;try{await store.set(id,{name,price,start,every:$('f-every').value,color:color(),...(icon&&{icon})});$('dlg').close();toast(edit?'Cambios guardados.':'Suscripción añadida.')}catch(x){$('err').textContent='No se ha podido guardar. Inténtalo otra vez.'}$('save').disabled=false;
+  $('save').disabled=true;try{await store.set(id,{name,price,start,every:$('f-every').value,color:color(),...(icon&&{icon}),...(!$('f-ring').checked&&{mute:true})});$('dlg').close();toast(edit?'Cambios guardados.':'Suscripción añadida.')}catch(x){$('err').textContent='No se ha podido guardar. Inténtalo otra vez.'}$('save').disabled=false;
 };
 $('del').onclick=async()=>{const s=subs.find(x=>x.id===edit);if(!s)return;try{await store.del(s.id);$('dlg').close();toast(`${s.name} borrada.`,s)}catch(x){$('err').textContent='No se ha podido borrar. Inténtalo otra vez.'}};
 $('undo').onclick=async()=>{const s=undone;$('toast').hidden=true;if(s){const {id,...v}=s;try{await store.set(id,v)}catch(x){toast('No se ha podido recuperar.')}}};
@@ -353,6 +363,45 @@ $('file').onchange=async e=>{
     for(const {id,...v} of got)await store.set(id,v);toast(got.length===1?'Recuperada 1 suscripción.':`Recuperadas ${got.length} suscripciones.`)}
   catch(x){toast('Ese archivo no es una copia válida.')}
 };
+// Avisos: el servidor manda la notificación; aquí se elige cuándo y se le envían los cobros con aviso
+const SRV='https://coojqvnpmfyuxiwhckit.supabase.co/functions/v1/avisos',KEY='BOdHblusgAYeFcbA7I1cfU72eF9PeHzxGO8j_nQ3j72LvUzTX9YHyiKasjooUdNFP4Qzgz783FW6iI4uhKNf8bw';
+const OFF=[[0,'El mismo día'],[1,'1 día antes'],[2,'2 días antes'],[3,'3 días antes'],[7,'7 días antes']];
+let av={on:false,offsets:[1],hour:10};try{av={...av,...JSON.parse(localStorage.getItem('avisos-v1')||'{}')}}catch(e){}
+const keepAv=()=>{localStorage.setItem('avisos-v1',JSON.stringify(av))};
+const call=async(action,more={})=>{const a=await fetch(SRV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,id:av.id,token:av.token,...more}),signal:AbortSignal.timeout?.(15000)});const b=await a.json().catch(()=>({}));if(!a.ok)throw new Error(b.error||a.status);return b};
+const bytes=k=>Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function send(){
+  const w=await navigator.serviceWorker.ready,sub=await w.pushManager.getSubscription()||await w.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(KEY)});
+  await call('save',{sub:sub.toJSON(),offsets:av.offsets,hour:av.hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,items:subs.filter(s=>!s.mute).slice(0,100).map(({id,name,price,start,every})=>({id,name:name.slice(0,60),price,start,every}))});
+}
+let queue=Promise.resolve(),late=false;
+function sync(){if(!av.on)return;queue=queue.then(async()=>{if(!av.on)return;try{await send();late=false}catch(e){late=true}nlabel()})}
+addEventListener('online',()=>late&&sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&late)sync()});
+const blocked=()=>!('Notification' in window)||!('PushManager' in window)||!('serviceWorker' in navigator)?(/iPhone|iPad/.test(navigator.userAgent)&&!app?'Para activar los avisos, abre la app desde su icono de la pantalla de inicio.':'Este dispositivo no admite avisos. En iPhone hace falta iOS 16.4 o posterior.'):Notification.permission==='denied'?'Los avisos están bloqueados. Actívalos en Ajustes del iPhone, Notificaciones, Suscripciones.':'';
+function nlabel(){const o=OFF.filter(x=>av.offsets.includes(x[0])).map(x=>x[1].toLowerCase()).join(', ');$('nbtn').textContent=av.on?(late?'Avisos sin actualizar: falta conexión':`Avisos: ${o}, a las ${av.hour}:00`):'Activar avisos de cobro'}
+function nview(m){$('n-save').textContent=av.on?'Guardar':'Activar';$('n-more').hidden=!av.on;$('n-msg').textContent=m??blocked()}
+const nbusy=b=>['n-save','n-test','n-stop'].forEach(i=>$(i).disabled=b);
+OFF.forEach(([n,t])=>$('n-off').insertAdjacentHTML('beforeend',`<label><input type="checkbox" id="n-o${n}" value="${n}">${t}</label>`));
+$('n-hour').innerHTML=[...Array(24).keys()].map(h=>`<option value="${h}">${h}:00</option>`).join('');
+$('nbtn').onclick=()=>{if(!subs.length)return toast('Añade primero una suscripción.');OFF.forEach(([n])=>$('n-o'+n).checked=av.offsets.includes(n));$('n-hour').value=av.hour;nview();$('ndlg').showModal()};
+$('n-close').onclick=()=>$('ndlg').close();
+$('nform').onsubmit=async e=>{
+  e.preventDefault();const offsets=OFF.map(x=>x[0]).filter(n=>$('n-o'+n).checked);
+  if(blocked())return nview();if(!offsets.length)return nview('Marca al menos un momento.');
+  nbusy(true);const ask=Notification.requestPermission(),old=av;
+  try{
+    if(await ask!=='granted'){nview('Sin tu permiso no puedo avisarte. Pulsa Activar y elige Permitir.');return}
+    $('n-msg').textContent='Guardando…';await queue;
+    av={...av,on:true,offsets,hour:+$('n-hour').value,id:av.id||crypto.randomUUID(),token:av.token||[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('')};
+    await send();late=false;keepAv();nview(old.on?'Cambios guardados.':'Avisos activados. Pulsa Probar aviso para ver uno.');
+  }catch(x){av=old;nview('No se han podido guardar los avisos. Comprueba la conexión e inténtalo otra vez.')}
+  finally{nbusy(false);nlabel()}
+};
+$('n-test').onclick=async()=>{nbusy(true);$('n-msg').textContent='Enviando…';try{await call('test');nview('Enviado. Te llegará en unos segundos.')}catch(x){nview('No se ha podido enviar. Pulsa Guardar y prueba de nuevo.')}nbusy(false)};
+$('n-stop').onclick=async()=>{nbusy(true);$('n-msg').textContent='Desactivando…';
+  try{await queue;await call('delete');av={on:false,offsets:av.offsets,hour:av.hour};keepAv();late=false;try{(await(await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()}catch(x){}nview('Avisos desactivados. Tus datos se han borrado del servidor.')}
+  catch(x){nview('No se han podido desactivar. Comprueba la conexión e inténtalo otra vez.')}nbusy(false);nlabel()};
+nlabel();
 const app=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
 $('inst').hidden=app||!/iPhone|iPad/.test(navigator.userAgent);
 navigator.storage?.persist?.().catch(()=>{});
